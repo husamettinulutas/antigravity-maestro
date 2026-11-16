@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.9
+
+- **Claude Code answers again instead of stalling on a fake 429.** Cloud Code
+  now scans top-level `systemInstruction` text for client identity strings and
+  Claude Code 2.1.3xx harness clauses — the interactive and subagent openers,
+  the authorized-security-testing banner, the `<pasted_content>` bullet, the
+  `# Environment` product blurbs, and any bare `Claude Code`, `Claude Agent SDK`
+  or Codex GPT-5 opener — answering a request carrying any of them with an
+  instant `429 RESOURCE_EXHAUSTED` with no retry delay and putting every
+  account into cooldown in turn. Only the Agent SDK opener and billing line
+  were stripped before; the gateway now strips or neutralises all of them on
+  the way into `systemInstruction`, answers Claude Code's unauthenticated
+  `/api/hello` warm-up probe, and passes the attribution and beta-disable
+  flags into the VS Code extension's environment as well.
+- **Reloading one window no longer defers to an un-reloaded one.** When an
+  older VS Code window still held the preferred port (`8765`), a reloaded
+  window came up on `8766` and pointed Claude Code and Codex back at the stale
+  gateway on `8765`. Gateways now stamp their protocol generation on probes so
+  a newly reloaded window keeps its own port and re-points agent configs there.
+- Fixed a typo in 429 error-body logging that stripped the letter `s` instead
+  of collapsing whitespace.
+
 ## 1.3.8
 
 - **Gemini 4 Argon and Carbon now show up.** The upstream gates its newest

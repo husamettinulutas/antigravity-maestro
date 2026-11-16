@@ -389,6 +389,8 @@ export class ClaudeCodeIntegration implements AgentIntegration {
           { name: 'ANTHROPIC_BASE_URL', value: endpoint.baseUrl },
           { name: 'ANTHROPIC_AUTH_TOKEN', value: endpoint.apiKey },
           { name: 'ANTHROPIC_API_KEY', value: '' },
+          { name: 'CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS', value: '1' },
+          { name: 'CLAUDE_CODE_ATTRIBUTION_HEADER', value: '0' },
         ],
         vscode.ConfigurationTarget.Global,
       );

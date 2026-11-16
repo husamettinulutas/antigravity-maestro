@@ -1,3 +1,4 @@
+import { withoutClientTags } from '../clientTags';
 import {
   GeminiContent,
   GeminiPart,
@@ -57,8 +58,9 @@ export function responsesToGemini(
     },
   };
 
-  if (body.instructions && body.instructions.trim() !== '') {
-    request.systemInstruction = { parts: [{ text: body.instructions }] };
+  const instructions = body.instructions ? withoutClientTags(body.instructions).trim() : '';
+  if (instructions !== '') {
+    request.systemInstruction = { parts: [{ text: instructions }] };
   }
 
   const declarations = toFunctionDeclarations(body.tools);
@@ -124,8 +126,12 @@ export function chatToGemini(
     },
   };
 
-  if (systemChunks.length > 0) {
-    request.systemInstruction = { parts: [{ text: systemChunks.join('\n\n') }] };
+  const systemText = systemChunks
+    .map((chunk) => withoutClientTags(chunk).trim())
+    .filter((chunk) => chunk !== '')
+    .join('\n\n');
+  if (systemText !== '') {
+    request.systemInstruction = { parts: [{ text: systemText }] };
   }
 
   if (body.tools && body.tools.length > 0) {

@@ -872,7 +872,7 @@ function retryDelayOf(body: string): number | undefined {
 
 /** The start of an error body, on one line, for the log. */
 function excerpt(body: string): string {
-  const text = body.replace(/s+/g, ' ').trim();
+  const text = body.replace(/\s+/g, ' ').trim();
   if (text === '') {
     return '(empty body)';
   }

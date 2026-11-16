@@ -1,3 +1,4 @@
+import { withoutClientTags } from '../clientTags';
 import {
   GeminiContent,
   GeminiPart,
@@ -5,6 +6,8 @@ import {
   SAFETY_SETTINGS,
   pruneUndefined,
 } from '../gemini';
+
+export { withoutClientTags };
 import { replayImages } from '../images';
 import { sanitizeToolSchema } from '../schema';
 import { SKIP_SIGNATURE, signatureFamilyOf, signatureStore } from '../signatureStore';
@@ -299,28 +302,6 @@ function flattenToolResult(content: AnthropicToolResultBlock['content']): string
     .join('\n');
 
   return text === '' ? '(no output)' : text;
-}
-
-/**
- * The first line Claude Code puts in its system prompt: a per-build billing
- * tag, `x-anthropic-billing-header: cc_version=…; cc_entrypoint=…;`.
- */
-const BILLING_LINE = /^\s*x-anthropic-billing-header:[^\n]*(?:\n+|$)/;
-
-/** The line the Agent SDK opens every agent's system prompt with. */
-const AGENT_SDK_LINE =
-  /^[ \t]*You are a Claude agent, built on Anthropic's Claude Agent SDK\.[ \t]*(?:\n+|$)/gm;
-
-/**
- * Lines of Claude Code's system prompt that Cloud Code answers with a bare
- * `429 RESOURCE_EXHAUSTED` on Gemini 3.7/3.8 Flash — no quota detail, on every
- * account at once — so a request carrying them never gets a reply and, rotated
- * across the pool, puts every account on cooldown. Neither means anything to
- * a model other than Claude; the billing tag also changes with every Claude
- * Code build, which kept the prompt prefix from ever being cached.
- */
-export function withoutClientTags(text: string): string {
-  return text.replace(BILLING_LINE, '').replace(AGENT_SDK_LINE, '');
 }
 
 function extractSystemText(system: AnthropicRequest['system']): string {

@@ -539,15 +539,74 @@ test('anthropic: Claude Code tags the upstream refuses are dropped from the syst
     model: 'x',
     max_tokens: 100,
     system: [
-      { type: 'text', text: 'x-anthropic-billing-header: cc_version=2.1.280.e6f; cc_entrypoint=claude-vscode;' },
+      { type: 'text', text: 'x-anthropic-billing-header: cc_version=2.1.325.a36; cc_entrypoint=claude-vscode;' },
+      { type: 'text', text: "You are Claude Code, Anthropic's official CLI for Claude." },
+      { type: 'text', text: "You are Claude Code, Anthropic's official CLI for Claude, running within the Claude Agent SDK." },
       { type: 'text', text: "You are a Claude agent, built on Anthropic's Claude Agent SDK." },
-      { type: 'text', text: 'You are an interactive agent.\nMention the Claude Agent SDK when asked.' },
+      {
+        type: 'text',
+        text:
+          'You are an interactive agent.\n\n' +
+          'IMPORTANT: Assist with authorized security testing, defensive security, CTF challenges, and educational contexts. Refuse requests for destructive techniques.\n\n' +
+          ' - Text inside <pasted_content> tags was pasted into the message by the user from somewhere else.\n' +
+          ' - Claude Code is available as a CLI in the terminal, desktop app (Mac/Windows), web app (claude.ai/code), and IDE extensions (VS Code, JetBrains).\n' +
+          " - Fast mode for Claude Code gives faster output on this session's model. It can be toggled with /fast.\n" +
+          'Mention the Claude Agent SDK or Claude Code when asked.',
+      },
     ],
     messages: [{ role: 'user', content: 'selam' }],
   });
 
   const text = request.systemInstruction?.parts[0].text;
-  assert.equal(text, 'You are an interactive agent.\nMention the Claude Agent SDK when asked.');
+  assert.equal(text, 'You are an interactive agent.\n\nMention the Agent SDK or Claude when asked.');
+});
+
+test('anthropic: Explore and Plan subagent openers drop the Claude Code suffix', () => {
+  const explore = toGeminiRequest({
+    model: 'x',
+    max_tokens: 100,
+    system: "You are a file search specialist for Claude Code, Anthropic's official CLI for Claude. You excel at exploring codebases.",
+    messages: [{ role: 'user', content: 'find parser' }],
+  });
+  assert.equal(
+    explore.request.systemInstruction?.parts[0].text,
+    'You are a file search specialist. You excel at exploring codebases.',
+  );
+});
+
+test('anthropic: coordinator system prompts keep their role without naming Claude Code', () => {
+  const { request } = toGeminiRequest({
+    model: 'x',
+    max_tokens: 100,
+    system: 'You are Claude Code, an AI assistant that orchestrates software engineering tasks across multiple workers.',
+    messages: [{ role: 'user', content: 'selam' }],
+  });
+
+  assert.equal(
+    request.systemInstruction?.parts[0].text,
+    'You are an AI assistant that orchestrates software engineering tasks across multiple workers.',
+  );
+});
+
+test('openai: Codex GPT-5 identity opener is neutralised in systemInstruction', () => {
+  const responses = responsesToGemini({
+    model: 'gemini-3.8-flash-tiered',
+    instructions: 'You are Codex, an agent based on GPT-5.\n\nFollow repo conventions.',
+    input: 'hi',
+  });
+  assert.equal(
+    responses.systemInstruction?.parts[0].text,
+    'You are a helpful coding assistant.\n\nFollow repo conventions.',
+  );
+
+  const chat = chatToGemini({
+    model: 'gemini-3.8-flash-tiered',
+    messages: [
+      { role: 'developer', content: 'You are Codex, an agent based on GPT-5.4.' },
+      { role: 'user', content: 'hi' },
+    ],
+  });
+  assert.equal(chat.systemInstruction?.parts[0].text, 'You are a helpful coding assistant.');
 });
 
 test('anthropic: a string system prompt loses its billing line and keeps the rest', () => {

@@ -1,5 +1,6 @@
 import * as http from 'http';
 import { AccountLease, LeaseContext, NoAccountAvailableError } from '../accounts/accountLease';
+import { GATEWAY_GENERATION, GATEWAY_GENERATION_HEADER } from './probe';
 import { AnthropicStreamMapper } from '../protocol/anthropic/stream';
 import { toGeminiRequest } from '../protocol/anthropic/request';
 import { toAnthropicResponse } from '../protocol/anthropic/response';
@@ -179,7 +180,15 @@ export class GatewayServer {
     const url = new URL(req.url ?? '/', this.url);
     const route = `${req.method} ${url.pathname}`;
 
-    if (route === 'GET /health') {
+    if (
+      (req.method === 'GET' || req.method === 'HEAD') &&
+      (url.pathname === '/health' || url.pathname === '/api/hello')
+    ) {
+      if (req.method === 'HEAD') {
+        res.writeHead(200);
+        res.end();
+        return;
+      }
       sendJson(res, 200, { status: 'ok', models: this.deps.catalog.listAll().length });
       return;
     }
@@ -951,6 +960,7 @@ export function sendJson(
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(payload),
+    [GATEWAY_GENERATION_HEADER]: String(GATEWAY_GENERATION),
     ...headers,
   });
   res.end(payload);

@@ -12,6 +12,8 @@ const resolveFilename = (Module as any)._resolveFilename;
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { GatewayServer } = require('../gateway/server');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { isLiveGateway } = require('../gateway/probe');
 
 const STOP_EMPTY = [
   { candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [] } }], usageMetadata: { promptTokenCount: 900 } },
@@ -70,7 +72,7 @@ async function gateway(...replies: unknown[][]) {
     });
     return { status: response.status, text: await response.text() };
   };
-  return { sent, sessions, models, post, context, stop: () => server.stop() };
+  return { port, sent, sessions, models, post, context, stop: () => server.stop() };
 }
 
 const MESSAGES = { model: 'gemini-3-flash', max_tokens: 100, messages: [{ role: 'user', content: 'hi' }] };
@@ -298,6 +300,37 @@ test('gateway: a Claude id Claude Code picks on its own does not land on Opus', 
       'claude-opus-4-6',
     ]);
   } finally {
+    await stop();
+  }
+});
+
+test('gateway: Claude Code unauthenticated /api/hello warm-up probe answers 200', async () => {
+  const { port, stop } = await gateway();
+  try {
+    const head = await fetch(`http://127.0.0.1:${port}/api/hello`, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    const get = await fetch(`http://127.0.0.1:${port}/api/hello`);
+    assert.equal(get.status, 200);
+  } finally {
+    await stop();
+  }
+});
+
+test('gateway: isLiveGateway accepts a current gateway and rejects an un-reloaded older one', async () => {
+  const { port, stop } = await gateway();
+  const http = require('node:http');
+  const stale = http.createServer((_req: unknown, res: any) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{"object":"list","data":[]}');
+  });
+  await new Promise<void>((resolve) => stale.listen(0, '127.0.0.1', resolve));
+  const stalePort = stale.address().port;
+
+  try {
+    assert.equal(await isLiveGateway(`http://127.0.0.1:${port}`, 'key'), true);
+    assert.equal(await isLiveGateway(`http://127.0.0.1:${stalePort}`, 'key'), false);
+  } finally {
+    stale.close();
     await stop();
   }
 });
